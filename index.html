@@ -1,0 +1,343 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>馃巹 鍦ｈ癁鏍戞．鏋?/title>
+<style>
+  * { margin: 0; padding: 0; }
+  body { overflow: hidden; background: #0a0a1a; font-family: Georgia, serif; }
+  canvas { display: block; }
+  #info { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.5); font-size: 14px; text-align: center; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,0.9); letter-spacing: 2px; white-space: nowrap; }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.6); font-size: 18px; letter-spacing: 3px; background: #0a0a1a; z-index: 10; transition: opacity 1s; }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="loading">馃尣 鐢熸垚鍦ｈ癁鏍戞．鏋?..</div>
+<div id="info">馃柋 鎷栧姩瑙嗚 路 婊氳疆缂╂斁 路 鍦ｈ癁鏍戞．鏋?/div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// --- Scene ---
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080820);
+scene.fog = new THREE.FogExp2(0x080820, 0.008);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(9, 6, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.5, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2.05;
+controls.minDistance = 3;
+controls.maxDistance = 40;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.35;
+
+// --- Lights ---
+scene.add(new THREE.AmbientLight(0x334466, 0.35));
+scene.add(new THREE.HemisphereLight(0x88bbff, 0x222244, 0.45));
+
+const sun = new THREE.DirectionalLight(0xffeedd, 1.6);
+sun.position.set(15, 25, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 80;
+sun.shadow.camera.left = -40;
+sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40;
+sun.shadow.camera.bottom = -40;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0x8888ff, 0.25);
+fill.position.set(-15, 10, -15);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffaa88, 0.3);
+rim.position.set(-5, 20, -15);
+scene.add(rim);
+
+// --- Ground ---
+const gnd = new THREE.Mesh(new THREE.CircleGeometry(35, 48), new THREE.MeshStandardMaterial({ color: 0xd0e0f8, roughness: 0.95, metalness: 0 }));
+gnd.rotation.x = -Math.PI / 2; gnd.position.y = -0.05; gnd.receiveShadow = true;
+scene.add(gnd);
+
+// Snow patches
+const pc = 1200, pp = new Float32Array(pc * 3);
+for (let i = 0; i < pc; i++) { const r = Math.sqrt(Math.random()) * 28, t = Math.random() * Math.PI * 2; pp[i*3] = Math.cos(t)*r; pp[i*3+1] = 0.01; pp[i*3+2] = Math.sin(t)*r; }
+const spg = new THREE.BufferGeometry(); spg.setAttribute("position", new THREE.BufferAttribute(pp, 3));
+scene.add(new THREE.Points(spg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.25 })));
+
+// --- Shared geometry (higher detail) ---
+const C = new THREE.ConeGeometry(1, 1, 10);
+const T = new THREE.CylinderGeometry(0.05, 0.08, 0.3, 6);
+const O = new THREE.SphereGeometry(0.06, 7, 7);
+const S = new THREE.OctahedronGeometry(0.12);
+const TS = new THREE.ConeGeometry(0.04, 0.15, 5);
+const LG = new THREE.SphereGeometry(0.025, 5, 5);
+
+// --- Color palettes ---
+const GR = [0x2d5a27, 0x3a6b35, 0x4a7c3f, 0x1e4d1a, 0x3d6b35, 0x2b5e22, 0x5a8a4a, 0x4a7a3a, 0x2a5522, 0x3a6a2e, 0x1e4e1e, 0x3d7247, 0x2d5a2d, 0x4a8040, 0x336633, 0x557a44, 0x224422, 0x4a7a4a, 0x3a6a3a, 0x5a8a4a, 0x2e5e2e, 0x6a8a4a, 0x3e6e2e, 0x2a5e2a, 0x4e7e3e, 0x2a4e1a, 0x1a3a0a, 0x3a5e2a, 0x4a6e3a, 0x5a7e4a];
+const DG = [0x1a3a1a, 0x0e2e0e, 0x142e14, 0x1a2e1a, 0x0e1e0e];
+const BG = [0x2a4a3a, 0x3a5a4a, 0x2a3a2a, 0x3a5a3a, 0x4a6a5a];
+const WG = [0x4a6a2a, 0x5a7a3a, 0x6a8a3a, 0x5a7a2a, 0x4a6a1a];
+const SG = [0x5a7a5a, 0x6a8a6a, 0x7a9a7a, 0x6a7a5a, 0x8aaa7a];
+const PG = [0x7a9a6a, 0x8aaa7a, 0x9aba8a, 0x7a8a6a, 0x8a9a7a];
+
+const OC = [0xff2244, 0xff6633, 0xffcc00, 0x44aaff, 0xff44aa, 0xaa66ff, 0xffffff, 0xffaa88, 0x66ffaa, 0xffaa44, 0x44ffcc, 0xff4466, 0xcccccc, 0xffd700, 0xc0c0c0, 0xff1144, 0x00ccff, 0xff88cc, 0x88ff88, 0xffaa00, 0x44aaff, 0xee44ee, 0xff5500, 0x00ff88, 0xffaacc, 0x44ddff];
+const SC = [0xffd700, 0xffcc00, 0xffaa00, 0xffdd44, 0xffffff, 0xff6600, 0xff4444, 0xffdd00];
+const ra = (a, b) => Math.random() * (b - a) + a;
+const pi = (a) => a[Math.floor(Math.random() * a.length)];
+
+// --- Tree builder with 4 silhouettes ---
+function tree(o = {}) {
+  const h = o.h ?? ra(0.5, 3.5), w = o.w ?? h * ra(0.25, 0.50), n = o.n ?? Math.floor(ra(4, 8));
+  const gc = o.gc ?? pi(GR), hs = o.hs ?? Math.random() < 0.2, si = o.si ?? ra(0.3, 0.9);
+  const od = o.od ?? ra(0.5, 1.0), op = o.op ?? OC, sc = o.sc ?? pi(SC);
+  const shape = o.shp ?? 0; // 0=pyramid, 1=columnar, 2=fluffy, 3=irregular
+  const g = new THREE.Group();
+
+  // Trunk
+  const tm = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(ra(0.06, 0.10), ra(0.3, 0.6), ra(0.20, 0.35)), roughness: 0.9 });
+  const tr = new THREE.Mesh(T, tm);
+  const th2 = h * ra(0.08, 0.15);
+  tr.scale.set(ra(0.8, 1.4), th2 / 0.3, ra(0.8, 1.4));
+  tr.position.y = th2 / 2; tr.castShadow = true; g.add(tr);
+
+  const ch = h * 0.85;
+  let yo = th2 * ra(0.85, 1.0);
+  const ths = [];
+
+  // Determine taper profile
+  const taperProfiles = [
+    (t) => 1 - t * ra(0.55, 0.70),        // pyramid: smooth taper
+    (t) => 1 - t * ra(0.25, 0.40),        // columnar: slow taper
+    (t) => 1 - Math.pow(t, ra(0.7, 1.0)) * ra(0.60, 0.75), // fluffy: wide at base, tapers faster near top
+    (t) => {
+      const base = 1 - t * 0.60;
+      const wobble = Math.sin(t * Math.PI * ra(1, 3)) * ra(0, 0.10); // irregular: wobbly
+      return Math.max(0.15, base + wobble);
+    }
+  ];
+  const taper = taperProfiles[Math.min(shape, 3)];
+
+  for (let i = 0; i < n; i++) {
+    const t = n <= 1 ? 0 : i / (n - 1);
+    const tw = w * taper(t) * ra(0.90, 1.10);
+    const th = ch / n * ra(0.80, 1.30) * (1 + (1 - t) * ra(0, 0.15));
+
+    let bc;
+    if (hs) bc = new THREE.Color(pi(SG));
+    else { const p = Math.random(); if (p < 0.55) bc = new THREE.Color(gc); else if (p < 0.70) bc = new THREE.Color(pi(DG)); else if (p < 0.85) bc = new THREE.Color(pi(BG)); else bc = new THREE.Color(pi(WG)); }
+    const tc = bc.clone(); tc.offsetHSL(ra(-0.03, 0.03), ra(-0.10, 0.10), ra(-0.08, 0.08));
+
+    const cone = new THREE.Mesh(C, new THREE.MeshStandardMaterial({
+      color: tc, roughness: ra(0.6, 0.9), metalness: ra(0, 0.15), flatShading: Math.random() < 0.3
+    }));
+    cone.scale.set(tw, th, tw * ra(0.88, 1.12));
+    cone.position.y = yo + th / 2;
+    cone.castShadow = true; cone.receiveShadow = true;
+    // Slight per-tier rotation for organic feel
+    cone.rotation.y = ra(-0.08, 0.08);
+    g.add(cone);
+
+    // Snow cap
+    if (hs && Math.random() < si) {
+      const sc2 = new THREE.Mesh(C, new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: ra(0.3, 0.6), metalness: 0, transparent: true, opacity: ra(0.3, 0.7) * si
+      }));
+      sc2.scale.set(tw * ra(0.45, 0.75), th * ra(0.18, 0.35), tw * ra(0.45, 0.75));
+      sc2.position.y = yo + th * ra(0.78, 0.95);
+      g.add(sc2);
+    }
+
+    ths.push({ y: yo, h: th, w: tw });
+    yo += th * ra(0.65, 0.85);
+  }
+
+  // Star
+  const sm = new THREE.MeshStandardMaterial({
+    color: sc, emissive: sc, emissiveIntensity: ra(0.3, 0.8),
+    roughness: ra(0.1, 0.4), metalness: ra(0.5, 0.9)
+  });
+  const st = new THREE.Mesh(S, sm);
+  st.position.y = yo + ra(0.05, 0.18);
+  const ss = ra(0.12, 0.28) * (h / 1.8);
+  st.scale.set(ss, ss * ra(1.0, 1.4), ss); st.castShadow = true; g.add(st);
+  if (Math.random() < 0.15) {
+    const es = new THREE.Mesh(TS, sm); es.position.y = yo + ra(0.12, 0.25);
+    es.scale.set(ss * 0.3, ss * 0.5, ss * 0.3); es.rotation.x = Math.random() * Math.PI; g.add(es);
+  }
+
+  // Ornaments - more detailed placement
+  const oc2 = Math.floor(n * ra(2, 5) * od);
+  for (let oi = 0; oi < oc2; oi++) {
+    const ti = Math.floor(Math.random() * ths.length), { y: ty, h: th2, w: tw2 } = ths[ti];
+    const ang = Math.random() * Math.PI * 2, hf = ra(0.15, 0.85), rad = tw2 * (1 - hf) * 0.88 * ra(0.85, 1.0);
+    const c = pi(op);
+    const om = new THREE.MeshStandardMaterial({
+      color: c, roughness: ra(0.1, 0.5), metalness: ra(0.3, 0.9),
+      emissive: c, emissiveIntensity: Math.random() < 0.25 ? ra(0.05, 0.2) : 0
+    });
+    const orn = new THREE.Mesh(O, om); const os = ra(0.7, 1.5);
+    orn.scale.set(os, os, os);
+    orn.position.set(Math.cos(ang) * rad, ty + hf * th2, Math.sin(ang) * rad);
+    orn.castShadow = true; g.add(orn);
+
+    // Tiny glow halo
+    if (Math.random() < 0.12) {
+      const gl = new THREE.Mesh(LG, new THREE.MeshStandardMaterial({
+        color: 0xffffff, emissive: c, emissiveIntensity: 0.6, transparent: true, opacity: 0.5
+      }));
+      gl.position.copy(orn.position); g.add(gl);
+    }
+  }
+
+  // Light string (small lights decorating some trees)
+  if (Math.random() < 0.20) {
+    const lightCount = Math.floor(n * ra(2, 4));
+    for (let li = 0; li < lightCount; li++) {
+      const ti = Math.floor(Math.random() * ths.length), { y: ty, h: th2, w: tw2 } = ths[ti];
+      const ang = Math.random() * Math.PI * 2, hf = ra(0.2, 0.8), rad = tw2 * (1 - hf) * 0.92;
+      const lc = pi([0xffee88, 0xffddaa, 0xffffff, 0xaaccff]);
+      const lm = new THREE.MeshStandardMaterial({ color: lc, emissive: lc, emissiveIntensity: 0.5 });
+      const lt = new THREE.Mesh(LG, lm);
+      lt.position.set(Math.cos(ang) * rad, ty + hf * th2, Math.sin(ang) * rad);
+      lt.scale.set(ra(1, 2), ra(1, 2), ra(1, 2));
+      g.add(lt);
+    }
+  }
+
+  g.rotation.x = o.tx ?? ra(-0.04, 0.04);
+  g.rotation.z = o.tz ?? ra(-0.04, 0.04);
+  g.position.y = o.ln ?? ra(-0.05, 0.05);
+  return g;
+}
+
+// --- Poisson-disc placement with higher density ---
+const TC = 220, SP = 22, MS = 0.22, pos = [];
+function tp() {
+  for (let a = 0; a < 100; a++) {
+    const ang = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * SP;
+    const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+    let ok = true;
+    for (const p of pos) {
+      if (Math.sqrt((x-p.x)*(x-p.x)+(z-p.z)*(z-p.z)) < MS * (0.7 + r / SP * 1.5)) { ok = false; break; }
+    }
+    if (ok) return { x, z, r };
+  }
+  return null;
+}
+for (let i = 0; i < TC; i++) { const p = tp(); if (p) pos.push(p); }
+
+// --- Assign tree attributes ---
+const td = [];
+for (const p of pos) {
+  const r = p.r, sf = 1 - (r / SP) * 0.40, h = ra(0.5, 1.0) * (0.8 + 2.5 * sf);
+  const w = h * ra(0.25, 0.50), ri = 1 - (r / SP) * 0.45;
+
+  let gc; const thm = Math.random();
+  if (thm < 0.45) gc = pi(GR); else if (thm < 0.60) gc = pi(DG); else if (thm < 0.75) gc = pi(BG); else if (thm < 0.85) gc = pi(WG); else if (thm < 0.93) gc = pi(PG); else gc = pi(SG);
+  const hs = Math.random() < 0.20;
+
+  let op; const ot = Math.random();
+  if (ot < 0.30) op = [0xff2244, 0xff6633, 0xffcc00, 0x44aaff, 0xff44aa];
+  else if (ot < 0.50) op = [0xffd700, 0xffaa00, 0xffffff, 0xffcc00];
+  else if (ot < 0.65) op = [0xff2244, 0xff4466, 0xff1144, 0xee44ee];
+  else if (ot < 0.78) op = [0x44aaff, 0x00ccff, 0xffffff, 0xaaaaff];
+  else if (ot < 0.88) op = [0xcccccc, 0xffffff, 0xc0c0c0, 0xaaaaff];
+  else op = OC;
+
+  const shp = 0;
+  td.push({ p, o: {
+    h, w, n: Math.floor(ra(4, 8)), gc, hs, si: ra(0.3, 0.9),
+    od: ra(0.4, 1.0) * ri, op, sc: pi(SC), shp,
+    tx: ra(-0.04, 0.04), tz: ra(-0.04, 0.04), ln: ra(-0.04, 0.04)
+  }});
+}
+
+// --- Spawn trees in batches ---
+const trees = []; let ti = 0;
+function sb() {
+  const end = Math.min(ti + 12, td.length);
+  for (let i = ti; i < end; i++) {
+    const d = td[i], t2 = tree(d.o);
+    t2.position.set(d.p.x, 0, d.p.z);
+    t2.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(t2); trees.push(t2);
+  }
+  ti = end;
+  if (ti < td.length) requestAnimationFrame(sb);
+  else { const el = document.getElementById("loading"); if (el) el.classList.add("hidden"); }
+}
+sb();
+
+// --- Snow particles ---
+const sc2 = 1500, sp2 = new Float32Array(sc2 * 3), sv = new Float32Array(sc2);
+for (let i = 0; i < sc2; i++) { sp2[i*3] = ra(-35, 35); sp2[i*3+1] = ra(0, 16); sp2[i*3+2] = ra(-35, 35); sv[i] = ra(0.3, 1.2); }
+const sg2 = new THREE.BufferGeometry(); sg2.setAttribute("position", new THREE.BufferAttribute(sp2, 3));
+const sn = new THREE.Points(sg2, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+scene.add(sn);
+
+// --- Distant glow points ---
+const gc2 = 200, gp = new Float32Array(gc2 * 3), gcl = new Float32Array(gc2 * 3);
+for (let i = 0; i < gc2; i++) {
+  const ang = Math.random() * Math.PI * 2, r = ra(18, 35);
+  gp[i*3] = Math.cos(ang) * r; gp[i*3+1] = ra(0.5, 5); gp[i*3+2] = Math.sin(ang) * r;
+  const c = new THREE.Color().setHSL(ra(0.05, 0.15), 0.8, ra(0.5, 0.9));
+  gcl[i*3] = c.r; gcl[i*3+1] = c.g; gcl[i*3+2] = c.b;
+}
+const gg2 = new THREE.BufferGeometry(); gg2.setAttribute("position", new THREE.BufferAttribute(gp, 3)); gg2.setAttribute("color", new THREE.BufferAttribute(gcl, 3));
+scene.add(new THREE.Points(gg2, new THREE.PointsMaterial({ size: 0.2, transparent: true, opacity: 0.35, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+
+// --- Resize ---
+window.addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// --- Animate ---
+const clock = new THREE.Clock();
+function animate() {
+  const dt = clock.getDelta(), el = clock.getElapsedTime();
+  controls.update();
+  const arr = sn.geometry.attributes.position.array;
+  for (let i = 0; i < sc2; i++) {
+    arr[i*3+1] -= sv[i] * dt * 0.8; arr[i*3] += Math.sin(el + i) * dt * 0.06; arr[i*3+2] += Math.cos(el * 0.7 + i * 0.5) * dt * 0.06;
+    if (arr[i*3+1] < -1) { arr[i*3+1] = ra(6, 16); arr[i*3] = ra(-35, 35); arr[i*3+2] = ra(-35, 35); }
+  }
+  sn.geometry.attributes.position.needsUpdate = true;
+  for (const t2 of trees) {
+    const sm = t2.children.find(c => c.isMesh && c.material && c.material.emissive && c.geometry.type === "OctahedronGeometry");
+    if (sm) sm.material.emissiveIntensity = 0.3 + Math.sin(el * 1.5 + t2.position.x + t2.position.z) * 0.25;
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
+
+
